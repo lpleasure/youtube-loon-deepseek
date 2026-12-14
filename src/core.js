@@ -374,8 +374,8 @@ var YTSubs = (function () {
     });
     return out;
   }
-  function validateReply(data, batch) {
-    if (typeof data !== "string" || data.length > 100000) fail("API_BODY_LIMIT");
+  function validateReply(data, batch, limit) {
+    if (typeof data !== "string" || data.length > (limit || 100000)) fail("API_BODY_LIMIT");
     var outer, result;
     try { outer = JSON.parse(data); } catch (_) { fail("API_JSON_OUTER"); }
     var choice = outer && Array.isArray(outer.choices) && outer.choices[0];

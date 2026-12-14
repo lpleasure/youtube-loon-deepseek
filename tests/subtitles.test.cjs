@@ -156,7 +156,7 @@ test('malformed plugin-setting key causes zero requests and is not logged or sav
 });
 test('translate plugin exposes an empty Key setting and passes it to the script', () => {
   const plugin = fs.readFileSync(path.join(root, 'plugins/YouTube-translate.plugin'), 'utf8');
-  assert.ok(plugin.includes('api_key = input,"",type=string')); assert.ok(plugin.includes('${api_key}}'));
+  assert.ok(plugin.includes('api_key = input,"",type=string')); assert.ok(plugin.includes('${api_key}, ${thinking}, ${thinking_effort}}'));
 });
 test('cached replay requires zero HTTP requests even after key is removed', () => {
   const a = harness(); a.respond();
@@ -674,6 +674,39 @@ test('manual prewarm ignores stale manual start and keeps strict failure fallbac
   const w=harness('prewarm',{store:h.store}); assert.equal(inputOf(w.calls[0])[0].id,0);
   httpFailure(w,0,401); for(let i=1;i<w.calls.length;i++) w.respond(i);
   assert.equal(w.results.length,1); assert.ok(w.store['ytloon.cooldown.v1']);
+});
+test('thinking switch is off by default and only the plugin switch turns it on',()=>{
+  const off=harness('translate',{args:{enabled:true,thinking:'false'}}), payloadOff=JSON.parse(off.calls[0].options.body);
+  assert.equal(payloadOff.thinking.type,'disabled'); assert.equal(payloadOff.max_tokens,4096); assert.equal('reasoning_effort' in payloadOff,false);
+  assert.equal(off.calls[0].options.timeout,12000);
+  off.respond(); assert.ok(off.logs.some(s=>s.includes(' thinking=off ')));
+  // Strength alone never turns thinking on.
+  assert.equal(JSON.parse(harness('translate',{args:{enabled:true,thinking_effort:'max'}}).calls[0].options.body).thinking.type,'disabled');
+  const on=harness('translate',{args:{enabled:true,thinking:'true'}}), payload=JSON.parse(on.calls[0].options.body);
+  assert.equal(payload.thinking.type,'enabled'); assert.equal(payload.reasoning_effort,'low'); assert.equal(payload.max_tokens,16384);
+  assert.equal(on.calls[0].options.timeout,18000);
+  // Reasoning text comes back beside the JSON answer and may exceed the non-thinking body limit.
+  on.respond(0,o=>{o.choices[0].message.reasoning_content='x'.repeat(150000); return o;});
+  assert.ok(on.results[0].body.includes('译文')); assert.ok(on.logs.some(s=>s.includes(' thinking=low ')));
+  assert.equal(on.logs.join(' ').includes('xxxx'),false);
+});
+test('thinking strength selects reasoning_effort and token budget; unknown values fall back to low',()=>{
+  for(const [value,effort,tokens] of [['high','high',32768],['max','max',65536],['medium','low',16384],['','low',16384]]){
+    const h=harness('translate',{args:{enabled:true,thinking:true,thinking_effort:value}}), payload=JSON.parse(h.calls[0].options.body);
+    assert.equal(payload.reasoning_effort,effort); assert.equal(payload.max_tokens,tokens); assert.equal(h.calls[0].options.timeout,18000);
+  }
+});
+test('prewarm keeps the thinking setting of the track it resumes',()=>{
+  const h=harness('translate',{body:manyCues(600),args:{enabled:true,thinking:true,thinking_effort:'high'}}); h.deadline();
+  const cfg=JSON.parse(h.store['ytloon.pending.v1']).cfg; assert.equal(cfg.thinking,true); assert.equal(cfg.thinking_effort,'high');
+  const w=harness('prewarm',{store:h.store,args:null}), payload=JSON.parse(w.calls[0].options.body);
+  assert.equal(payload.thinking.type,'enabled'); assert.equal(payload.reasoning_effort,'high'); assert.equal(w.calls[0].options.timeout,120000);
+  w.advance(270000);
+});
+test('translate plugin exposes the thinking settings off by default and passes them to the script',()=>{
+  const plugin=fs.readFileSync(path.join(root,'plugins/YouTube-translate.plugin'),'utf8');
+  assert.match(plugin,/^thinking = switch,false,/m); assert.match(plugin,/^thinking_effort = select,"low","high","max",/m);
+  assert.ok(plugin.includes('${api_key}, ${thinking}, ${thinking_effort}}'));
 });
 test('prewarm subscription points to worker and gives it a 300s runtime',()=>{
   const plugin=fs.readFileSync(path.join(root,'plugins/YouTube-prewarm.plugin'),'utf8');

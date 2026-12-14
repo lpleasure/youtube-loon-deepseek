@@ -1,4 +1,4 @@
-# YouTube DeepSeek 1.3.2
+# YouTube DeepSeek 1.3.3
 
 用 DeepSeek 把 YouTube 字幕翻译成中文，中文在上、原文在下。需要 Loon 3.5.1(983)+ 和你自己的 DeepSeek API Key。
 
@@ -29,6 +29,8 @@
 - 不再使用时：清空插件里的 Key，再运行 remove-local-data.js 删除本地保存的 Key 和缓存。
 
 ## 其他说明
+
+思考模式：插件设置里的「思考模式」默认关闭；打开后使用 DeepSeek 自带的思考，「思考强度」可选 low（默认，最快）、high（DeepSeek 默认）、max。思考内容按输出计费，翻译更慢，第一次打开可能有更多句子来不及翻译，可用预翻译补全。日志 thinking 字段显示 off 或所用强度。
 
 翻译起点固定为 0，旧设置会被忽略。缓存按视频分片保存，每次只读写当前视频，总计最多6MiB、400个视频、7天。
 
