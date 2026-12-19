@@ -51,4 +51,4 @@ local-setup.example.js  旧的本地存 Key 方式，可改用插件设置
 ALIGNMENT.md            字幕整句同步的实现说明
 ```
 
-修改流程：改 src/ → node tools/build.cjs → node --test tests/*.test.cjs
+修改流程：改 src/ → node tools/build.cjs → node --test tests/*.test.cjs。发布新版本时只改 package.json 的 version 和 releaseDate，构建会写进脚本日志、插件说明和 #!date。
