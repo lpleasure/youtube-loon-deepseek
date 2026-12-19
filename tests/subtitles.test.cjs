@@ -614,7 +614,7 @@ test('remote subscriptions use configured branch and bundles match source',()=>{
   const config=require('../subscription.json');
   for(const mode of ['translate']) {
     const script=fs.readFileSync(path.join(root,'dist','yt-'+mode+'.js'),'utf8');
-    assert.ok(script.endsWith(fs.readFileSync(path.join(root,'src/'+mode+'.js'),'utf8')));
+    assert.ok(script.endsWith(fs.readFileSync(path.join(root,'src/'+mode+'.js'),'utf8').replace(/__YTLOON_VERSION__/g, require('../package.json').version)));
     assert.ok(script.includes(fs.readFileSync(path.join(root,'src/core.js'),'utf8')));
     for(const legacy of ['']) {
       const plugin=fs.readFileSync(path.join(root,'plugins','YouTube-'+mode+legacy+'.plugin'),'utf8');
@@ -1010,4 +1010,14 @@ test('Japanese and English tracks still translate; YouTube Chinese auto-translat
 test('SRV3 multiple windows fall back without merging separate speakers',()=>{
  const body=srvSentences().replace('t="92000"','w="1" t="92000"').replace('t="96000"','w="2" t="96000"');
  const d=C.sentenceParse(body);assert.equal(d.sentenceMode,'fallback_multiwindow');assert.deepEqual(d.cues,C.parse(body).cues);
+});
+test('bundles log the package.json version and keep no build placeholder', () => {
+  const {version, releaseDate} = require('../package.json');
+  for (const mode of ['translate', 'prewarm']) {
+    const bundle = fs.readFileSync(path.join(root, 'dist', `yt-${mode}.js`), 'utf8');
+    assert.ok(bundle.startsWith(`/* YT Loon ${version}.`));
+    assert.ok(bundle.includes(`" version=${version} elapsed_ms="`));
+    assert.equal(bundle.includes('__YTLOON_VERSION__'), false);
+  }
+  assert.ok(fs.readFileSync(path.join(root, 'dist', 'YouTube-translate.plugin'), 'utf8').includes(`#!date = ${releaseDate}\n`));
 });
